@@ -45,7 +45,7 @@ if errorlevel 1 (
 echo.
 echo ========================================
 echo  Setup fertig!
-echo  Ergebnis: dist\PixelNebula-Setup-2.0.0.exe
+echo  Ergebnis: dist\PixelNebula-Setup-<Version>.exe (Version aus PixelNebula.iss)
 echo ========================================
 echo.
 if not defined PN_NO_PAUSE pause
