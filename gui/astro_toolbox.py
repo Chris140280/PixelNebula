@@ -85,6 +85,7 @@ TOOLS: List[Dict[str, Any]] = [
         ("strength", "Stärke", "slider", 0.0, 1.0, 0.5, False),
     ]},
     {"id": "deconvolve", "name": "Deconvolution (Richardson-Lucy)", "params": [
+        ("psf_mode", "PSF-Quelle", "option", ["Gauß", "Sterne (empirisch)"], "Gauß"),
         ("psf_sigma", "PSF Sigma (px)", "slider", 0.5, 6.0, 2.0, False),
         ("iterations", "Iterationen", "slider", 1, 50, 10, True),
     ]},
@@ -134,6 +135,12 @@ TOOLS: List[Dict[str, Any]] = [
     {"id": "neutralize", "name": "Hintergrund neutralisieren (RGB)", "params": [
         ("percentile", "Hintergrund-Percentile", "slider", 5, 50, 30, True),
     ]},
+    {"id": "pcc", "name": "Photometrische Farbkalibrierung (PCC)", "params": [
+        ("r_gain", "Rot-Verstärkung", "slider", 0.1, 3.0, 1.0, False),
+        ("g_gain", "Grün-Verstärkung", "slider", 0.1, 3.0, 1.0, False),
+        ("b_gain", "Blau-Verstärkung", "slider", 0.1, 3.0, 1.0, False),
+        ("mix", "Stärke (Mix)", "slider", 0.0, 1.0, 1.0, False),
+    ]},
     {"id": "hdr", "name": "HDR (Dynamikkompression)", "params": [
         ("strength", "Stärke", "slider", 0.0, 1.0, 0.5, False),
         ("scale", "Strukturgröße (px)", "slider", 8, 256, 32, True),
@@ -168,7 +175,7 @@ for _t in TOOLS:
 PIPELINE_ORDER = [
     "gradient", "denoise", "deconvolve", "unsharp", "clahe", "stars",
     "astro_filter", "channel_mixer", "colorize",
-    "saturation", "scnr", "neutralize", "hdr",
+    "saturation", "scnr", "neutralize", "pcc", "hdr",
     "curves", "stretch_ht", "stretch_asinh", "resize",
 ]
 
@@ -207,6 +214,12 @@ class AstroToolboxWindow:
         self._gaia_catalog = None         # geladener GaiaCatalog (Cache)
         self._gaia_catalog_path = ""      # letzter Katalogpfad
         self._ps_dialog = None            # offener Plate-Solve-Dialog
+
+        # Weitere Dialoge & Annotationen
+        self.current_file_path = ""       # Pfad der zuletzt geladenen Datei
+        self._fits_dialog = None          # offener FITS-Header-Browser
+        self._pcc_dialog = None           # offener PCC-Dialog
+        self._annotations_enabled = False # Objekt-Annotationen in der Vorschau
 
         # Selektive Masken (Plain-Dict/Array -> worker-threadsicher)
         self.mask_config: Dict[str, Any] = {
@@ -356,6 +369,10 @@ class AstroToolboxWindow:
                       fg_color="#2e7d4f", hover_color="#3a9160").pack(side="left", padx=3)
         ctk.CTkButton(toolbar, text="Plate Solving...", width=125,
                       command=self._open_platesolve).pack(side="left", padx=3)
+        ctk.CTkButton(toolbar, text="PCC...", width=80,
+                      command=self._open_pcc).pack(side="left", padx=3)
+        ctk.CTkButton(toolbar, text="FITS-Header...", width=110,
+                      command=self._open_fits_header).pack(side="left", padx=3)
         ctk.CTkButton(toolbar, text="Automatik", width=95,
                       command=self._auto_process,
                       fg_color="#7b4fa8", hover_color="#8f5fbd").pack(side="left", padx=3)
@@ -436,6 +453,10 @@ class AstroToolboxWindow:
         ctk.CTkCheckBox(view_row, text="Original anzeigen (Vorher)",
                         variable=self.show_original_var,
                         command=self._schedule_preview).pack(side="left")
+        self.annotations_var = tk.BooleanVar(value=False)
+        ctk.CTkCheckBox(view_row, text="Annotationen (nach Plate Solve)",
+                        variable=self.annotations_var,
+                        command=self._on_annotations_toggled).pack(side="left", padx=(18, 0))
         ctk.CTkLabel(view_row, text="Änderungen erscheinen nach kurzer Verzögerung in der Vorschau",
                      text_color="gray").pack(side="right")
 
@@ -825,10 +846,19 @@ class AstroToolboxWindow:
                 out = AstroTools.denoise_multiscale(out, amounts=amounts)
 
         elif tid == "deconvolve":
+            psf = None
+            if str(self._p("deconvolve", "psf_mode")).startswith("Sterne"):
+                try:
+                    # FWHM aus dem Sigma-Slider ableiten (FWHM = 2.355 * sigma)
+                    fwhm = max(1.5, 2.355 * float(self._p("deconvolve", "psf_sigma")))
+                    psf = AstroTools.estimate_psf(out, fwhm=fwhm, max_stars=30)
+                except Exception:
+                    psf = None  # Fallback: Gauß-PSF
             out = AstroTools.deconvolve_rl(
                 out,
                 psf_sigma=float(self._p("deconvolve", "psf_sigma")),
                 iterations=int(self._p("deconvolve", "iterations")),
+                psf=psf,
             )
 
         elif tid == "unsharp":
@@ -899,6 +929,15 @@ class AstroToolboxWindow:
                 else:
                     out = pp.PostProcessor.neutralize_background(
                         out, float(self._p("neutralize", "percentile")))
+
+        elif tid == "pcc":
+            if out.ndim == 3 and out.shape[2] == 3:
+                from core.pcc import apply_gains
+                gains = (float(self._p("pcc", "r_gain")),
+                         float(self._p("pcc", "g_gain")),
+                         float(self._p("pcc", "b_gain")))
+                out = apply_gains(out, gains,
+                                  mix=float(self._p("pcc", "mix")))
 
         elif tid == "hdr":
             out = AstroTools.hdr_multiscale(
@@ -1119,8 +1158,87 @@ class AstroToolboxWindow:
         if scale < 1.0:
             pil = pil.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.LANCZOS)
 
+        pil = self._draw_annotations(pil)
+
         self._preview_photo = ImageTk.PhotoImage(pil)
         self.preview_label.configure(image=self._preview_photo, text="")
+
+    # ==================== Objekt-Annotationen ====================
+
+    def _on_annotations_toggled(self):
+        """Annotationen an/aus — benoetigt eine Plate-Solve-Loesung."""
+        enabled = bool(self.annotations_var.get())
+        sol = getattr(self, "wcs_solution", None)
+        if enabled and getattr(sol, "wcs", None) is None:
+            self.annotations_var.set(False)
+            self._annotations_enabled = False
+            self.status_callback(
+                "Annotationen benoetigen eine Plate-Solve-Loesung "
+                "(zuerst 'Plate Solving...' ausfuehren).")
+            return
+        self._annotations_enabled = enabled
+        self._schedule_preview()
+
+    def _draw_annotations(self, pil):
+        """Zeichnet NGC/IC-Objekte als Overlay auf das Vorschau-Bild.
+
+        Die WCS bezieht sich auf das Vollbild (self.working); die
+        Positionsumrechnung skaliert auf die aktuelle Vorschau-Groesse.
+        """
+        if not getattr(self, "_annotations_enabled", False):
+            return pil
+        sol = getattr(self, "wcs_solution", None)
+        wcs = getattr(sol, "wcs", None) if sol is not None else None
+        working = getattr(self, "working", None)
+        if wcs is None or working is None:
+            return pil
+        try:
+            from core.dso_catalog import DsoCatalog
+            from PIL import ImageDraw, ImageFont
+
+            w_full = float(working.shape[1])
+            h_full = float(working.shape[0])
+            fx = pil.size[0] / max(w_full, 1.0)
+            fy = pil.size[1] / max(h_full, 1.0)
+
+            center = wcs.pixel_to_world(w_full / 2.0, h_full / 2.0)
+            corner = wcs.pixel_to_world(0.0, 0.0)
+            radius = float(center.separation(corner).deg) * 1.05 + 0.01
+
+            cat = DsoCatalog.load_default()
+            objs = cat.cone_query(float(center.ra.deg),
+                                  float(center.dec.deg), radius)
+            if len(objs["ra"]) == 0:
+                return pil
+
+            px, py = wcs.world_to_pixel_values(objs["ra"], objs["dec"])
+            draw = ImageDraw.Draw(pil, "RGBA")
+            try:
+                font = ImageFont.truetype("arial.ttf", 13)
+            except Exception:
+                font = ImageFont.load_default()
+
+            W, H = pil.size
+            for k in range(len(objs["ra"])):
+                mag = float(objs["mag"][k])
+                if np.isfinite(mag) and mag > 14.0:
+                    continue  # zu lichtschwach fuer typische Amateurbilder
+                x = float(px[k]) * fx
+                y = float(py[k]) * fy
+                if not (0 <= x < W and 0 <= y < H):
+                    continue
+                r = 5
+                draw.ellipse([x - r, y - r, x + r, y + r],
+                             outline=(80, 200, 255, 220), width=2)
+                label = str(objs["label"][k])
+                if label:
+                    draw.text((x + r + 3, y - 7), label,
+                              fill=(120, 220, 255, 255), font=font,
+                              stroke_width=2, stroke_fill=(0, 0, 0, 200))
+            return pil
+        except Exception as e:
+            self.status_callback(f"Annotationen fehlgeschlagen: {e}")
+            return pil
 
     def _draw_histogram(self, arr: np.ndarray):
         canvas = self.hist_canvas
@@ -1215,6 +1333,7 @@ class AstroToolboxWindow:
         try:
             from core.image_loader import ImageLoader
             data, _meta = ImageLoader.load_image(path, preserve_color=True)
+            self.current_file_path = path
             self._set_image(data, Path(path).name)
         except Exception as e:
             messagebox.showerror("Fehler", f"Bild konnte nicht geladen werden:\n{e}")
@@ -1232,6 +1351,43 @@ class AstroToolboxWindow:
                                 "Noch kein Stacking-Ergebnis vorhanden.\n\nFühren Sie zuerst ein Stacking durch.")
             return
         self._set_image(np.asarray(result, dtype=np.float32), "Stacking-Ergebnis")
+
+    def _open_pcc(self):
+        """Oeffnet den PCC-Dialog (photometrische Farbkalibrierung)."""
+        if getattr(self, "_pcc_dialog", None) is not None:
+            try:
+                self._pcc_dialog.window.lift()
+                self._pcc_dialog.window.focus()
+                return
+            except Exception:
+                self._pcc_dialog = None
+        try:
+            from gui.pcc_dialog import PccDialog
+            self._pcc_dialog = PccDialog(self.window, self)
+        except Exception as e:
+            messagebox.showerror(
+                "Fehler",
+                f"PCC-Dialog konnte nicht geoeffnet werden:\n{e}")
+
+    def _open_fits_header(self):
+        """Oeffnet den FITS-Header-Browser (mit aktueller Datei vorbelegt)."""
+        if getattr(self, "_fits_dialog", None) is not None:
+            try:
+                self._fits_dialog.window.lift()
+                self._fits_dialog.window.focus()
+                return
+            except Exception:
+                self._fits_dialog = None
+        try:
+            from gui.fits_header_dialog import FitsHeaderDialog
+            initial = self.current_file_path or None
+            if initial and not initial.lower().endswith((".fits", ".fit", ".fts")):
+                initial = None
+            self._fits_dialog = FitsHeaderDialog(self.window, initial)
+        except Exception as e:
+            messagebox.showerror(
+                "Fehler",
+                f"FITS-Header-Browser konnte nicht geoeffnet werden:\n{e}")
 
     def _open_platesolve(self):
         """Oeffnet den Plate-Solve-Dialog (Astrometrie mit WCS via Gaia)."""

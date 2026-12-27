@@ -887,8 +887,16 @@ class StackingProcessor:
         def check_cancel() -> bool:
             return self._cancelled()
 
-        # 1. Laden
-        if not self.load_images(project.light_files, load_raw_bayer=s.raw_enabled):
+        # 1. Laden (manuell ausgeschlossene Frames ueberspringen)
+        excluded = set(project.excluded_light_files)
+        light_files = [f for f in project.light_files if f not in excluded]
+        if excluded:
+            self._update_status(f"{len(excluded)} Frame(s) manuell ausgeschlossen "
+                         f"(Blink-Comparator) — {len(light_files)} verbleiben")
+        if not light_files:
+            self._update_status("Keine Frames uebrig (alle ausgeschlossen?)")
+            return False
+        if not self.load_images(light_files, load_raw_bayer=s.raw_enabled):
             return False
         if check_cancel():
             return False

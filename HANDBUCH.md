@@ -111,6 +111,13 @@ Hier werden die eigentlichen Himmelsaufnahmen hinzugefügt
 Die Anzahl wird angezeigt; per Rechtsklick/Löschen lassen sich einzelne
 Dateien wieder entfernen.
 
+**Blink-Comparator** (Button unter der Dateiliste): Blättert mit ←/→
+(oder den Buttons) durch alle Light Frames in großer Ansicht. Mit
+Leertaste/x oder dem Button schließen Sie schlechte Frames (Wolken,
+Flugzeugspuren, Nachführfehler) aus — sie werden in der Liste rot
+markiert, beim Stacking übersprungen und im Projekt gespeichert.
+Die Anzahl ausgeschlossener Frames steht in der Info-Zeile.
+
 ### 4.3 Seite „Kalibrierung"
 Dark-, Flat- und Bias-Frames hinzufügen. **Empfohlener Workflow:**
 1. **Master-Bias** aus den Bias-Frames erstellen
@@ -175,7 +182,16 @@ Mehrere Projekte nacheinander abarbeiten: Projekt konfigurieren →
 
 ### 4.8 Projekt-Dateien (`.pnb`)
 Über die Toolbar lassen sich alle Einstellungen und Dateilisten als
-Projekt speichern und später wieder laden.
+Projekt speichern und später wieder laden. Enthalten sind auch die im
+Blink-Comparator ausgeschlossenen Frames.
+
+**Autosave & Logging:** Alle 30 Sekunden wird bei Änderungen ein
+automatisches Backup nach `%APPDATA%\PixelNebula\autosave.pnb`
+geschrieben; nach einem Absturz bietet der nächste Start die
+Wiederherstellung an. Nach erfolgreichem Speichern oder sauberem
+Beenden wird das Backup gelöscht. Eine rotierende Logdatei liegt unter
+`%APPDATA%\PixelNebula\logs\pixelnebula.log` — bei Fehlerdialogen bitte
+diese Datei dem Bugreport beilegen.
 
 ---
 
@@ -211,13 +227,13 @@ Jeder Bearbeitungsschritt ist eine **Ebene** — nicht-destruktiv:
 Ergebnis zur neuen Bearbeitungsbasis (die Ebenen werden zurückgesetzt).
 **„Zurücksetzen"** verwirft alles und lädt das Original.
 
-### 5.2 Die 17 Werkzeuge
+### 5.2 Die 18 Werkzeuge
 
 | # | Werkzeug | Kurzbeschreibung |
 |---|---|---|
 | 1 | Hintergrund / Gradienten | Entfernt Verlauf/Light Pollution (Median/Gauß/Polynom, mit Stärke-Mix) |
 | 2 | Rauschreduktion | Non-Local-Means, bilateral oder Multiskalen-Wavelet |
-| 3 | Deconvolution | Richardson-Lucy-Schärfung mit Gauß-PSF |
+| 3 | Deconvolution | Richardson-Lucy mit Gauß-PSF oder empirischer PSF aus den Bildsternen |
 | 4 | Schärfen (Unsharp Mask) | Klassisches Schärfen, optional mit Stern-Schutzmaske |
 | 5 | Lokaler Kontrast (CLAHE) | Localer Kontrast, bei RGB farbschonend nur auf dem L-Kanal |
 | 6 | Sterne reduzieren | Verkleinert Sterne per weicher Maske (Nebel kommt besser zur Geltung) |
@@ -227,11 +243,12 @@ Ergebnis zur neuen Bearbeitungsbasis (die Ebenen werden zurückgesetzt).
 | 10 | Farbsättigung (RGB) | Sättigung erhöhen/vermindern |
 | 11 | SCNR Grünreduktion (RGB) | Entfernt den typischen Grün-Stich aus Schmalbandaufnahmen |
 | 12 | Hintergrund neutralisieren (RGB) | Farbkalibrierung des Himmelshintergrunds |
-| 13 | HDR (Dynamikkompression) | Stauchung heller Großstrukturen — Details und Sterne bleiben erhalten (Kapitel 5.4) |
-| 14 | Kurven | Tonwertkurve über Schatten/Mitteltöne/Lichter |
-| 15 | Stretch (Histogramm / HT) | Schwarzpunkt/Mittelton/Weißpunkt wie in PixInsight |
-| 16 | Stretch (Arcsinh) | Schonender Stretch für schwache Nebel |
-| 17 | Größe ändern (Resize) | 10–400 % skalieren (Lanczos/bikubisch/bilinear/nearest), beim Verkleinern aliasfrei |
+| 13 | Photometrische Farbkalibrierung (PCC) | Kanal-Verstärkungen aus echten Sternfarben (Gaia BP/RP) — Details in Kapitel 6.3 |
+| 14 | HDR (Dynamikkompression) | Stauchung heller Großstrukturen — Details und Sterne bleiben erhalten (Kapitel 5.4) |
+| 15 | Kurven | Tonwertkurve über Schatten/Mitteltöne/Lichter |
+| 16 | Stretch (Histogramm / HT) | Schwarzpunkt/Mittelton/Weißpunkt wie in PixInsight |
+| 17 | Stretch (Arcsinh) | Schonender Stretch für schwache Nebel |
+| 18 | Größe ändern (Resize) | 10–400 % skalieren (Lanczos/bikubisch/bilinear/nearest), beim Verkleinern aliasfrei |
 
 ### 5.3 Automatikmodus (Toolbar „Automatik")
 Ein Klick analysieren das Bild und konfiguriert eine passende Ebenen-Kette:
@@ -278,6 +295,13 @@ Lösung vor (Kapitel 6), wird der **WCS-Header** mitgeschrieben —
 **außer** die Kette ändert die Bildgeometrie (z. B. aktiver Resize);
 dann wird der WCS weggelassen und das in der Statusmeldung vermerkt.
 
+### 5.7 FITS-Header-Browser (Toolbar „FITS-Header...")
+Öffnet eine FITS-Datei (vorbelegt ist die zuletzt geladene Datei) und
+zeigt die Header-Karten aller HDUs in einer Tabelle (Keyword, Wert,
+Kommentar). Per **Doppelklick** auf eine Karte bearbeiten Sie den Wert;
+„Speichern" schreibt die Änderungen in die Datei zurück. Strukturelle
+Karten (SIMPLE, BITPIX, NAXIS*, ...) sind schreibgeschützt.
+
 ---
 
 ## 6. Plate Solving (Astrometrie)
@@ -320,6 +344,37 @@ Beobachtungsdatum propagiert.
 **Hinweise:** Eine neue Bildgeometrie (neues Bild laden oder Resize
 übernehmen) invalidiert eine bestehende Lösung automatisch. Blind
 Solving (ganz ohne Positions-Hinweis) ist nicht implementiert.
+
+### 6.3 Photometrische Farbkalibrierung (PCC, Toolbar „PCC...")
+Kalibriert die RGB-Kanäle anhand **echter Sternfarben** statt nur nach
+Helligkeits-Statistiken:
+
+1. Voraussetzung: erfolgreiches **Plate Solving** (Kapitel 6.2) — dabei
+   werden WCS und Gaia-Katalog geladen. Der Katalog muss das **Format v2
+   mit BP/RP-Farben** haben; ältere Kataloge bitte neu erstellen oder
+   importieren (TAP-Download bzw. XML-Import mit
+   `phot_bp_mean_mag`/`phot_rp_mean_mag`-Spalten).
+2. „PCC..." öffnen und **„Analyse starten"** klicken. Die Analyse
+   (Hintergrund-Thread): Sterndetektion → Zuordnung zum Katalog über
+   die WCS → Apertur-Photometrie pro Kanal → robuste Farb-Fits
+   (Sigma-Clipping) → Kanal-Verstärkungen.
+3. Ergebnis prüfen (zugeordnete Sterne, Weißreferenz, Verstärkungen,
+   Fit-RMS) und **„Als Ebene übernehmen"** klicken — die Verstärkungen
+   landen als eigene Ebene „PCC" in der Kette und bleiben über die
+   Regler nachträglich anpassbar.
+
+Die Weißreferenz (Standard: Median-BP/RP der zugeordneten Sterne)
+bestimmt, welche Sternfarbe nach der Kalibrierung farbneutral
+erscheint.
+
+### 6.4 Objekt-Annotationen
+Nach einem erfolgreichen Plate Solving aktiviert die Checkbox
+**„Annotationen (nach Plate Solve)"** unter der Vorschau ein Overlay:
+NGC/IC-Objekte aus dem gebündelten **OpenNGC-Katalog** (14.027 Objekte,
+Lizenz CC-BY-SA-4.0, siehe THIRD_PARTY_LICENSES.md) werden mit Kreis
+und Label (Messier-/NGC-Name, optional Common Name wie „Andromeda
+Galaxy") im Bild markiert. Objekte mit V-Mag > 14 werden ausgeblendet.
+Ohne WCS-Lösung ist die Checkbox deaktiviert.
 
 ---
 

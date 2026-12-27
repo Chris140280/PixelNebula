@@ -28,6 +28,7 @@ PixelNebula selbst steht unter der **GNU General Public License v3.0** (siehe `L
 | networkx | 3.7 | BSD-3-Clause | Aric Hagberg <hagberg@lanl.gov> | https://networkx.org/ |
 | numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | Travis E. Oliphant et al. | https://numpy.org |
 | opencv-python | 5.1.0.95 | Apache-2.0 | siehe Projektseite | https://github.com/opencv/opencv-python |
+| OpenNGC Deep-Sky-Katalog (assets/dso_catalog.npz) | Stand 2025-12 | CC-BY-SA-4.0 | Mattia Verga (OpenNGC) | https://github.com/mattiaverga/OpenNGC |
 | packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | Donald Stufft <donald@stufft.io> | https://github.com/pypa/packaging |
 | photutils | 3.2.0 | BSD-3-Clause | Photutils Developers <astropy.team@gmail.com> | https://github.com/astropy/photutils |
 | pillow | 13.0.0 | MIT-CMU | Jeffrey 'Alex' Clark <aclark@aclark.net> | https://python-pillow.org |
@@ -66,6 +67,7 @@ PixelNebula selbst steht unter der **GNU General Public License v3.0** (siehe `L
 Folgende Komponenten stehen unter Copyleft-Lizenzen. Bei Weitergabe der EXE sind deren Lizenzbedingungen zu beachten:
 
 - **certifi 2026.11.20** — MPL-2.0 — Enthält das Mozilla-CA-Zertifikatbundle (MPL-2.0).
+- **OpenNGC Deep-Sky-Katalog (assets/dso_catalog.npz) Stand 2025-12** — CC-BY-SA-4.0 — NGC/IC-Objekt-Datenbank fuer die Objekt-Annotationen (14027 Objekte). CC-BY-SA-4.0 erfordert Namensnennung und Weitergabe unter gleichen Bedingungen — durch die GPL-3.0 von PixelNebula erfuellt (One-Way-Kompatibilitaet von CC-BY-SA-4.0 zu GPLv3). Erzeugt mit tools/build_dso_catalog.py aus den OpenNGC-CSV-Dateien. Datenquellen von OpenNGC: NASA/IPAC NED, SIMBAD, HyperLeda u. a.
 - **siphash24 1.9** — Apache-2.0 OR LGPL-2.1-or-later
 - **pyinstaller 6.22.3** — GPL-2.0-or-later WITH PyInstaller-bootloader-exception — Nur Build-Werkzeug — wird nicht in die EXE eingebettet. Die Bootloader-Ausnahme erlaubt die Weitergabe von damit erstellten Executables unter beliebigen Lizenzen.
 

@@ -125,6 +125,8 @@ class Project:
 
     # Dateilisten
     light_files: List[str] = field(default_factory=list)
+    # Light Frames, die im Blink-Comparator manuell ausgeschlossen wurden
+    excluded_light_files: List[str] = field(default_factory=list)
 
     # Einstellungen
     settings: ProjectSettings = field(default_factory=ProjectSettings)
@@ -151,6 +153,7 @@ class Project:
             'modified': self.modified,
             'author': self.author,
             'light_files': self.light_files,
+            'excluded_light_files': self.excluded_light_files,
             'settings': asdict(self.settings),
         }
 
@@ -170,6 +173,7 @@ class Project:
             modified=data.get('modified', ''),
             author=data.get('author', 'CHFDev - Christian Franke'),
             light_files=data.get('light_files', []),
+            excluded_light_files=data.get('excluded_light_files', []),
             settings=settings,
         )
 
@@ -230,6 +234,10 @@ class ProjectManager:
                 str(base_dir / f) if not os.path.isabs(f) else f
                 for f in project.light_files
             ]
+            project.excluded_light_files = [
+                str(base_dir / f) if not os.path.isabs(f) else f
+                for f in project.excluded_light_files
+            ]
             project.settings.bias_files = [
                 str(base_dir / f) if not os.path.isabs(f) else f
                 for f in project.settings.bias_files
@@ -278,6 +286,7 @@ class ProjectManager:
             return path
 
         project.light_files = [make_rel(f) for f in project.light_files]
+        project.excluded_light_files = [make_rel(f) for f in project.excluded_light_files]
         project.settings.bias_files = [make_rel(f) for f in project.settings.bias_files]
         project.settings.dark_files = [make_rel(f) for f in project.settings.dark_files]
         project.settings.flat_files = [make_rel(f) for f in project.settings.flat_files]

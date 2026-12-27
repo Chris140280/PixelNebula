@@ -11,7 +11,7 @@ Siehe LICENSE Datei für Details.
 import math
 import numpy as np
 import cv2
-from typing import Any, Callable, Dict, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 try:
     from astropy.stats import sigma_clip, sigma_clipped_stats
@@ -712,16 +712,21 @@ class AstroTools:
     @staticmethod
     def deconvolve_rl(image: np.ndarray,
                       psf_sigma: float = 2.0,
-                      iterations: int = 10) -> np.ndarray:
+                      iterations: int = 10,
+                      psf: Optional[np.ndarray] = None) -> np.ndarray:
         """
         Richardson-Lucy-Dekonvolution via skimage.restoration.richardson_lucy
-        mit Gauß-PSF, pro Kanal. Negative Werte werden vorher auf einen
-        kleinen positiven Offset verschoben und danach zurückskaliert.
+        mit Gauß-PSF (oder empirischer PSF, falls uebergeben), pro Kanal.
+        Negative Werte werden vorher auf einen kleinen positiven Offset
+        verschoben und danach zurückskaliert.
 
         Args:
             image: Eingangsbild (2D oder RGB)
-            psf_sigma: Sigma der Gauß-PSF in Pixeln
+            psf_sigma: Sigma der Gauß-PSF in Pixeln (nur wenn psf=None)
             iterations: Anzahl der RL-Iterationen
+            psf: Optionale empirische PSF (2D, wird auf Summe 1 normiert);
+                 z. B. aus estimate_psf(). Bei None wird eine Gauß-PSF
+                 mit psf_sigma erzeugt.
 
         Returns:
             Dekonvolviertes Bild (float32)
@@ -732,11 +737,17 @@ class AstroTools:
         img = np.asarray(image, dtype=np.float32)
         psf_sigma = max(float(psf_sigma), 0.3)
 
-        size = max(3, int(math.ceil(psf_sigma * 6.0)) | 1)
-        ax = np.arange(size, dtype=np.float64) - size // 2
-        XX, YY = np.meshgrid(ax, ax)
-        psf = np.exp(-(XX ** 2 + YY ** 2) / (2.0 * psf_sigma ** 2))
-        psf /= psf.sum()
+        if psf is not None:
+            psf_arr = np.clip(np.asarray(psf, dtype=np.float64), 0.0, None)
+            total = float(psf_arr.sum())
+            psf = psf_arr / total if total > 1e-12 else None
+
+        if psf is None:
+            size = max(3, int(math.ceil(psf_sigma * 6.0)) | 1)
+            ax = np.arange(size, dtype=np.float64) - size // 2
+            XX, YY = np.meshgrid(ax, ax)
+            psf = np.exp(-(XX ** 2 + YY ** 2) / (2.0 * psf_sigma ** 2))
+            psf /= psf.sum()
 
         def _deconvolve(ch: np.ndarray) -> np.ndarray:
             work = ch.astype(np.float64)
@@ -752,6 +763,85 @@ class AstroTools:
             return out.astype(np.float32)
 
         return AstroTools._map_channels(img, _deconvolve)
+
+    @staticmethod
+    def estimate_psf(image: np.ndarray,
+                     fwhm: float = 3.0,
+                     max_stars: int = 40,
+                     stamp_radius: Optional[float] = None) -> np.ndarray:
+        """
+        Schaetzt die PSF empirisch aus den hellsten, moeglichst isolierten
+        Sternen des Bildes: Stern-Stempel werden hintergrundsubtrahiert,
+        auf Summe 1 normiert und median-kombiniert.
+
+        Args:
+            image: Eingangsbild (2D oder RGB)
+            fwhm: Erwarteter Stern-FWHM in Pixeln (fuer Detektion/Stempelgroesse)
+            max_stars: Maximale Anzahl kombinierter Stern-Stempel
+            stamp_radius: Halbe Stempel-Kantenlaenge in px
+                          (Default: 2.5 * fwhm)
+
+        Returns:
+            2D float64 PSF mit Summe 1 (ungerade Kantenlaenge).
+            Fallback bei zu wenigen Sternen: Gauß-PSF aus fwhm.
+        """
+        gray = AstroTools._to_gray(image)
+        gray = np.nan_to_num(gray, nan=0.0, posinf=0.0, neginf=0.0)
+
+        def _gauss_fallback() -> np.ndarray:
+            sigma = max(float(fwhm) / 2.355, 0.3)
+            size = max(3, int(math.ceil(sigma * 6.0)) | 1)
+            ax = np.arange(size, dtype=np.float64) - size // 2
+            XX, YY = np.meshgrid(ax, ax)
+            g = np.exp(-(XX ** 2 + YY ** 2) / (2.0 * sigma ** 2))
+            return g / g.sum()
+
+        if stamp_radius is None:
+            stamp_radius = max(4.0, float(fwhm) * 2.5)
+        r = int(math.ceil(stamp_radius))
+        h, w = gray.shape
+        if h < 2 * r + 3 or w < 2 * r + 3:
+            return _gauss_fallback()
+
+        stars = AstroTools.detect_stars(gray, fwhm=float(fwhm),
+                                        max_stars=max_stars * 4)
+        xs, ys, flux = stars['x'], stars['y'], stars['flux']
+        if len(xs) == 0:
+            return _gauss_fallback()
+
+        order = np.argsort(flux)[::-1]
+        stamps = []
+        chosen: List[Tuple[float, float]] = []
+        for idx in order:
+            x, y = float(xs[idx]), float(ys[idx])
+            xi, yi = int(round(x)), int(round(y))
+            if xi - r < 0 or yi - r < 0 or xi + r >= w or yi + r >= h:
+                continue
+            # Isolation: kein anderer Stern im Stempelbereich
+            if any(abs(cx - x) < 2 * r + 2 and abs(cy - y) < 2 * r + 2
+                   for cx, cy in chosen):
+                continue
+            stamp = gray[yi - r:yi + r + 1, xi - r:xi + r + 1].astype(np.float64)
+            border = np.concatenate([stamp[0, :], stamp[-1, :],
+                                     stamp[:, 0], stamp[:, -1]])
+            stamp = np.clip(stamp - float(np.median(border)), 0.0, None)
+            s = float(stamp.sum())
+            if s <= 1e-12:
+                continue
+            stamps.append(stamp / s)
+            chosen.append((x, y))
+            if len(stamps) >= int(max_stars):
+                break
+
+        if not stamps:
+            return _gauss_fallback()
+
+        psf = np.median(np.stack(stamps), axis=0)
+        psf = np.clip(psf, 0.0, None)
+        total = float(psf.sum())
+        if total <= 1e-12:
+            return _gauss_fallback()
+        return psf / total
 
     @staticmethod
     def unsharp_mask(image: np.ndarray,

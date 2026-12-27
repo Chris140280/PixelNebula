@@ -10,8 +10,9 @@ Siehe LICENSE Datei für Details.
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 import threading
+import json
 from pathlib import Path
-from typing import List, Optional, Callable
+from typing import List, Optional, Callable, Set
 import queue
 import os
 import time
@@ -24,6 +25,7 @@ from core.project import Project, ProjectSettings, ProjectManager
 from core.batch import BatchQueue, BatchJob, JobStatus
 from core.raw_loader import RawLoader, RAWPY_AVAILABLE
 from core.master_library import MasterLibrary
+from core.applog import user_data_dir, get_logger
 
 
 # ==================== Style-Helfer ====================
@@ -120,6 +122,14 @@ class MainWindow:
         self.dark_files: List[str] = []
         self.flat_files: List[str] = []
 
+        # Manuell ausgeschlossene Light Frames (Blink-Comparator)
+        self.excluded_lights: Set[str] = set()
+
+        # Logging & Autosave
+        self._log = get_logger("gui")
+        self._autosave_path = user_data_dir() / "autosave.pnb"
+        self._last_autosave_json = ""
+
         # Seiten-Referenzen
         self._pages = {}
         self._sidebar_buttons = {}
@@ -129,6 +139,11 @@ class MainWindow:
         self._poll_queue()
         self._detect_gpu_async()
         self._show_page("light")
+
+        # Crash-Recovery: Autosave-Timer + Wiederherstellungs-Angebot
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+        self.root.after(1000, self._offer_autosave_restore)
+        self.root.after(30000, self._autosave_tick)
 
     # ==================== Setup ====================
 
@@ -400,6 +415,13 @@ class MainWindow:
 
         self.light_listbox = self._file_list_card(
             page, "Light Frames (Himmelsobjekte)", 'light', height=16)
+
+        blink_row = ctk.CTkFrame(page, fg_color="transparent")
+        blink_row.pack(fill="x", padx=4, pady=(0, 4))
+        ctk.CTkButton(blink_row, text="Blink-Comparator...", width=170,
+                      command=self._open_blink).pack(side="left")
+        ctk.CTkLabel(blink_row, text="Frames visuell sichten und schlechte ausschließen",
+                     text_color="gray").pack(side="left", padx=10)
 
         self.light_info_var = tk.StringVar(value="0 Bilder")
         ctk.CTkLabel(page, textvariable=self.light_info_var,
@@ -786,14 +808,118 @@ class MainWindow:
 
     def _update_file_info(self):
         """Aktualisiert die Info-Anzeigen"""
-        self.light_info_var.set(f"{len(self.light_files)} Light Frames")
+        # Ausgeschlossene Frames pflegen, die nicht mehr in der Liste sind
+        if self.excluded_lights:
+            self.excluded_lights = {f for f in self.excluded_lights
+                                    if f in self.light_files}
+        n_ex = len(self.excluded_lights)
+        text = f"{len(self.light_files)} Light Frames"
+        if n_ex:
+            text += f"  ({n_ex} ausgeschlossen)"
+        self.light_info_var.set(text)
+
+    # ==================== Blink-Comparator ====================
+
+    def _open_blink(self):
+        """Öffnet den Blink-Comparator über die Light Frames"""
+        if not self.light_files:
+            messagebox.showinfo("Keine Frames",
+                                "Bitte fügen Sie zuerst Light Frames hinzu.")
+            return
+        from gui.blink_dialog import BlinkDialog
+        BlinkDialog(self.root, self.light_files, set(self.excluded_lights),
+                    on_change=self._on_blink_change)
+
+    def _on_blink_change(self, excluded: Set[str]):
+        """Callback aus dem Blink-Dialog: Ausschlussmenge übernehmen"""
+        self.excluded_lights = set(excluded)
+        self._refresh_light_marks()
+        self._update_file_info()
+        self._log.info("Blink: %d Frame(s) ausgeschlossen", len(self.excluded_lights))
+
+    def _refresh_light_marks(self):
+        """Markiert ausgeschlossene Frames in der Light-Listbox"""
+        try:
+            for i, f in enumerate(self.light_files):
+                if f in self.excluded_lights:
+                    self.light_listbox.itemconfig(i, foreground="#c66666")
+                else:
+                    self.light_listbox.itemconfig(i, foreground=LISTBOX_FG)
+        except Exception:
+            pass
+
+    # ==================== Autosave / Crash-Recovery ====================
+
+    def _has_user_content(self) -> bool:
+        return bool(self.light_files or self.bias_files
+                    or self.dark_files or self.flat_files)
+
+    def _autosave_tick(self):
+        """Speichert bei Änderungen automatisch ein Backup (alle 30 s)"""
+        try:
+            if not self.processing and self._has_user_content():
+                self._sync_ui_to_project()
+                text = json.dumps(self.current_project.to_dict(),
+                                  ensure_ascii=False)
+                if text != self._last_autosave_json:
+                    with open(self._autosave_path, "w", encoding="utf-8") as f:
+                        f.write(text)
+                    self._last_autosave_json = text
+                    self._log.debug("Autosave geschrieben")
+        except Exception as e:
+            self._log.warning("Autosave fehlgeschlagen: %s", e)
+        try:
+            self.root.after(30000, self._autosave_tick)
+        except Exception:
+            pass
+
+    def _offer_autosave_restore(self):
+        """Bietet beim Start die Wiederherstellung eines Autosaves an"""
+        try:
+            if not self._autosave_path.exists() or self._has_user_content():
+                return
+            if messagebox.askyesno(
+                    "Autosave gefunden",
+                    "Es wurde ein automatisches Backup der letzten Session\n"
+                    "gefunden. Möchten Sie es wiederherstellen?"):
+                project = ProjectManager.load_project(str(self._autosave_path))
+                if project is not None:
+                    self.current_project = project
+                    self._load_project_to_ui(project)
+                    self.status_var.set("Autosave wiederhergestellt")
+                    self._log.info("Autosave wiederhergestellt")
+        except Exception as e:
+            self._log.warning("Autosave-Wiederherstellung fehlgeschlagen: %s", e)
+
+    def _clear_autosave(self):
+        """Löscht das Autosave-Backup (nach erfolgreichem Speichern/Beenden)"""
+        self._last_autosave_json = ""
+        try:
+            if self._autosave_path.exists():
+                self._autosave_path.unlink()
+        except Exception:
+            pass
+
+    def _on_close(self):
+        """Fenster schließen: bei laufender Verarbeitung nachfragen,
+        Autosave aufräumen"""
+        if self.processing:
+            if not messagebox.askyesno(
+                    "Verarbeitung läuft",
+                    "Die Verarbeitung läuft noch. Wirklich beenden?"):
+                return
+        self._log.info("Anwendung wird beendet")
+        self._clear_autosave()
+        self.root.destroy()
 
     # ==================== PROJEKT ====================
 
     def _new_project(self):
         """Erstellt ein neues Projekt"""
         self.current_project = Project(name="Neues Projekt")
+        self.excluded_lights = set()
         self._clear_all_files()
+        self._clear_autosave()
         self.status_var.set("Neues Projekt erstellt")
 
     def _open_project(self):
@@ -818,6 +944,7 @@ class MainWindow:
         if self.current_project.project_path:
             self._sync_ui_to_project()
             if ProjectManager.save_project(self.current_project, self.current_project.project_path):
+                self._clear_autosave()
                 self.status_var.set(f"Projekt gespeichert: {self.current_project.name}")
             else:
                 messagebox.showerror("Fehler", "Projekt konnte nicht gespeichert werden.")
@@ -836,6 +963,7 @@ class MainWindow:
 
         self._sync_ui_to_project()
         if ProjectManager.save_project(self.current_project, filepath):
+            self._clear_autosave()
             self.status_var.set(f"Projekt gespeichert: {filepath}")
         else:
             messagebox.showerror("Fehler", "Projekt konnte nicht gespeichert werden.")
@@ -844,6 +972,8 @@ class MainWindow:
         """Synchronisiert UI-Einstellungen zum Projekt"""
         p = self.current_project
         p.light_files = self.light_files.copy()
+        p.excluded_light_files = sorted(
+            f for f in self.excluded_lights if f in self.light_files)
 
         s = p.settings
         s.align_enabled = self.align_var.get()
@@ -921,6 +1051,9 @@ class MainWindow:
         for f in project.light_files:
             self.light_files.append(f)
             self.light_listbox.insert(tk.END, Path(f).name)
+
+        self.excluded_lights = set(project.excluded_light_files)
+        self._refresh_light_marks()
 
         for f in project.settings.bias_files:
             self.bias_files.append(f)
@@ -1019,6 +1152,14 @@ class MainWindow:
             messagebox.showwarning("Keine Bilder", "Bitte fügen Sie zuerst Light Frames hinzu.")
             return
 
+        usable = [f for f in self.light_files if f not in self.excluded_lights]
+        if not usable:
+            messagebox.showwarning(
+                "Alle Frames ausgeschlossen",
+                "Alle Light Frames sind im Blink-Comparator ausgeschlossen.\n"
+                "Bitte schließen Sie mindestens einen Frame wieder ein.")
+            return
+
         output_file = filedialog.asksaveasfilename(
             title="Ergebnis speichern als",
             defaultextension=f".{self.output_format_var.get()}",
@@ -1058,6 +1199,8 @@ class MainWindow:
 
     def _process_thread(self, output_file: str):
         """Verarbeitung im Hintergrund-Thread"""
+        self._log.info("Verarbeitung gestartet: %d Light Frames (%d ausgeschlossen) -> %s",
+                       len(self.light_files), len(self.excluded_lights), output_file)
         try:
             processor = StackingProcessor()
             processor.set_status_callback(self._on_status_update)
@@ -1070,6 +1213,7 @@ class MainWindow:
             )
 
             self.last_processor = processor
+            self._log.info("Verarbeitung beendet: success=%s", success)
 
             report = processor.get_quality_report()
 
@@ -1080,6 +1224,7 @@ class MainWindow:
             self.ui_queue.put(('done', success, output_file, report))
 
         except Exception as e:
+            self._log.exception("Verarbeitung fehlgeschlagen")
             self.ui_queue.put(('error', str(e), None, None))
         finally:
             self.active_processor = None
@@ -1114,6 +1259,14 @@ class MainWindow:
         """Fügt aktuelles Projekt zur Batch hinzu"""
         if not self.light_files:
             messagebox.showwarning("Keine Bilder", "Bitte fügen Sie zuerst Light Frames hinzu.")
+            return
+
+        usable = [f for f in self.light_files if f not in self.excluded_lights]
+        if not usable:
+            messagebox.showwarning(
+                "Alle Frames ausgeschlossen",
+                "Alle Light Frames sind im Blink-Comparator ausgeschlossen.\n"
+                "Bitte schließen Sie mindestens einen Frame wieder ein.")
             return
 
         output_file = filedialog.asksaveasfilename(

@@ -9,7 +9,7 @@ Ein Open-Source Python-Programm für Windows x64 zum automatischen Stacken und B
 
 ## Features
 
-### Oberfläche (Version 2.0)
+### Oberfläche (Version 2.1)
 - **Modernes Dark-Theme** auf Basis von CustomTkinter: Sidebar-Navigation, Karten-Layout, Slider mit Live-Wertanzeige
 - **Astro-Werkzeugkasten** (Toolbar „Bildbearbeitung"): eigenständiges Fenster mit Live-Vorschau, Histogramm, Ebenen-System, Plate Solving (Astrometrie) und nicht-destruktiver Werkzeugkette (Details unten)
 - **Hilfebereich** (Toolbar „Hilfe", auch im Werkzeugkasten): Themen-Dialog mit Schnellstart, Stacking-, Werkzeugkasten-, Ebenen/Masken- und Plate-Solving-Hinweisen, FAQ sowie Lizenzübersicht („Über" öffnet denselben Dialog). Buttons öffnen `HANDBUCH.md` und `THIRD_PARTY_LICENSES.md` (liegen neben der EXE und sind zusätzlich in die EXE eingebettet)
@@ -20,11 +20,12 @@ Ein Open-Source Python-Programm für Windows x64 zum automatischen Stacken und B
 - **Kurven**: Freiform-Tonwertkurve über Schatten/Mitteltöne/Lichter
 - **Hintergrund & Gradienten**: Extraktion per Median, Gauß oder robustem Polynomfit (Sigma-Clipping via astropy), mit Misch-Regler
 - **Rauschreduktion**: Non-Local-Means, bilateraler Filter, Multiskalen-Wavelet (Gauß-Pyramide)
-- **Deconvolution**: Richardson-Lucy mit Gauß-PSF
+- **Deconvolution**: Richardson-Lucy mit Gauß-PSF oder empirischer PSF, die aus den hellsten isolierten Bildsternen geschätzt wird (PSF-Quelle wählbar)
 - **Schärfen**: Unsharp Mask mit optionaler Stern-Schutzmaske
 - **Lokaler Kontrast**: CLAHE (bei RGB nur auf dem L-Kanal, farbschonend)
 - **Stern-Werkzeuge** (photutils): DAOStarFinder-Detektion, FWHM-Messung, weiche Sternmasken, Sterne reduzieren/entfernen (Inpainting)
 - **Farbe**: Sättigung, SCNR-Grünreduktion, Hintergrund-Neutralisierung (alles RGB)
+- **Photometrische Farbkalibrierung (PCC)** (Toolbar „PCC..."): kalibriert die RGB-Kanäle anhand echter Sternfarben — Sterne werden über die Plate-Solve-WCS dem Gaia-Katalog (BP/RP-Photometrie, Katalog-Format v2) zugeordnet, aus robusten Farb-Fits werden Kanal-Verstärkungen abgeleitet; als eigene, nachträglich regelbare Ebene in die Kette übernehmbar
 - **Astro-Filter / Schmalband**: Ha, OIII, SII, NII, Hβ (RGB: Kanal-Transmission simuliert; Graubilder: charakteristische Einfärbung) sowie Paletten als Gradient Map — Hubble-Palette (SHO), HOO-Look, Gold/Sepia, Mondlicht
 - **Kanal-Mixer (RGB)**: volle 3×3-Matrix (jeder Ausgangskanal aus R/G/B-Eingängen mischbar, z. B. Kanal-Tausch oder Mono aus einem Kanal), mit Mix-Regler; Graubilder werden automatisch zu RGB
 - **Einfärben**: Tint (Luminanz × Farbe), multiplikativer Farbstich oder Duotone-Gradient (Schwarz→Farbe→Weiß); Presets (Ha-Rot, OIII-Türkis u. a.) oder freie RGB-Farbe, mit Stärke-Regler
@@ -36,6 +37,8 @@ Ein Open-Source Python-Programm für Windows x64 zum automatischen Stacken und B
 - **Live-Vorschau** mit Vorher/Nachher-Umschalter und Log-Histogramm; „Übernehmen" backt die Kette in voller Auflösung als neue Basis; Speichern als TIFF/PNG/FITS (auch RGB)
 - **Robustheit**: Busy-Guards (Laden/Zurücksetzen/Speichern während laufender Bearbeitung wird abgefangen), ein Generationszähler verwirft Ergebnisse veralteter Worker-Threads (Bildwechsel während Bake/Save/Vorschau), das Queue-Polling überlebt einzelne fehlerhafte Messages, und die Automatik-Analyse läuft im Hintergrund-Thread (UI friert nicht ein)
 - **FITS-Import/-Export** via astropy inkl. Header-Erhalt und RGB-FITS
+- **FITS-Header-Browser** (Toolbar „FITS-Header..."): Header-Karten aller HDUs einer FITS-Datei ansehen, Werte per Doppelklick bearbeiten und in die Datei zurückschreiben (strukturelle Karten schreibgeschützt)
+- **Objekt-Annotationen** (Checkbox „Annotationen" unter der Vorschau): nach dem Plate Solving werden NGC/IC-Objekte aus dem gebündelten OpenNGC-Katalog (14.027 Objekte, CC-BY-SA-4.0) mit Messier-/NGC-Name und Common Name direkt im Bild markiert
 
 ### Astrometrie (Plate Solving mit WCS)
 - **Plate Solving mit Positions-Hinweis** (Toolbar „Plate Solving..." in der Toolbox): grobe RA/Dec + Bildmaßstab (+ optional Rotation/Epoche/Suchradius) vorgeben — RA/Dec als Dezimalgrad oder sexagesimal (3:47:00, +24:07:12)
@@ -78,6 +81,8 @@ Ein Open-Source Python-Programm für Windows x64 zum automatischen Stacken und B
 
 ### Workflow
 - **Projekt-Dateien**: Einstellungen als `.pnb` speichern/laden
+- **Blink-Comparator** (Seite „Light Frames"): Frames visuell durchblättern (←/→), schlechte Frames (Wolken, Spuren) mit Leertaste/x ausschließen — ausgeschlossene Frames werden rot markiert, beim Stacking übersprungen und im Projekt gespeichert
+- **Autosave & Crash-Recovery**: alle 30 s automatisches Backup nach `%APPDATA%/PixelNebula/autosave.pnb`; beim nächsten Start Wiederherstellungs-Angebot; rotierende Logdatei unter `%APPDATA%/PixelNebula/logs/` mit Crash-Dialog bei unbehandelten Fehlern
 - **Batch-Warteschlange**: Mehrere Jobs nacheinander abarbeiten
 - **Qualitätsbericht**: Detaillierte Analyse aller Frames
 - **Master-Bibliothek**: Master-Bias/Dark/Flat speichern und in späteren Sessions wiederverwenden
@@ -280,6 +285,9 @@ PixelNebula/
 │   ├── astro_tools.py   # Astro-Werkzeuge (photutils/astropy: Sterne, Gradienten, Denoise, Deconvolution, CLAHE, Kurven, Stretches, Kanal-Mixer, Astro-Filter, Resize, Masken)
 │   ├── catalog.py       # Lokaler Gaia-DR3-Katalog (Bin-Index, Kegelabfrage, Epochenpropagation, TAP-Download)
 │   ├── platesolver.py   # Plate Solving mit Positions-Hinweis (RANSAC + WCS-Fit via astropy)
+│   ├── pcc.py           # Photometrische Farbkalibrierung (Gaia BP/RP, robuste Farb-Fits)
+│   ├── dso_catalog.py   # Gebündelter NGC/IC-Katalog (OpenNGC) fuer Objekt-Annotationen
+│   ├── applog.py        # Logging, Benutzerverzeichnis, Crash-Exception-Hooks
 │   ├── noise.py         # Rausch-Schätzung & SNR
 │   ├── master_library.py# Master-Frame-Bibliothek
 │   ├── hdr.py           # Belichtungsreihen (HDR)
@@ -295,8 +303,19 @@ PixelNebula/
     ├── mask_dialog.py   # Masken-Dialog (Sterne/Helligkeit/manuell, Overlay-Vorschau)
     ├── help_dialog.py   # Hilfebereich (Themen-Dialog: Schnellstart, FAQ, Lizenzen)
     ├── platesolve_dialog.py  # Plate-Solve-Dialog (Katalog-Verwaltung, Loesung, WCS-Uebernahme)
+    ├── blink_dialog.py   # Blink-Comparator (Frames sichten, manuell ausschließen)
+    ├── fits_header_dialog.py  # FITS-Header-Browser/Editor
+    ├── pcc_dialog.py     # PCC-Analyse-Dialog (photometrische Farbkalibrierung)
     └── postprocessing_window.py  # Klassische visuelle Nachbearbeitung (Fallback)
 ```
+
+## Tests & CI
+
+- **Test-Suiten**: `tests/` enthält Funktionstests (Core, Stacking, Alignment, Plate Solving, Toolbox, PCC, PSF-Schaetzung, DSO-Annotationen u. a.) sowie GUI-Smoke-Tests
+- **Lokal ausfuehren**: `py tests/run_all.py` (Offline-Tests) · `py tests/run_all.py --gui` (zusaetzlich GUI-Smoke-Tests) · `py tests/run_all.py --online` (zusaetzlich Netz-Tests gegen das Gaia-Archiv)
+- **CI**: GitHub Actions (`.github/workflows/ci.yml`) prueft bei jedem Push/Pull Request die Versionskonsistenz (`py tools/sync_version.py --check`) und fuehrt die komplette Test-Suite aus
+- **Release-Gate**: `release.bat` prueft vor jeder Veroeffentlichung die Versionskonsistenz und laesst die Tests laufen — bei Fehlern bricht das Release ab
+- **Zentrale Version**: `_version.py` ist die einzige Versionsquelle; `py tools/sync_version.py` synchronisiert `PixelNebula.iss` und `version_info.txt`
 
 ## Technische Details
 

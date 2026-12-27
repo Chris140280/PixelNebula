@@ -19,7 +19,12 @@ from tkinter import messagebox
 
 import customtkinter as ctk
 
-APP_VERSION = "2.0.0"
+# Version kommt zentral aus _version.py (einzige Quelle, siehe tools/sync_version.py)
+try:
+    from _version import __version__ as APP_VERSION
+except ImportError:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from _version import __version__ as APP_VERSION
 APP_AUTHOR = "CHFDev - Christian Franke"
 
 # (Schluessel, Titel, Inhalt) — Reihenfolge = Anzeige im Dialog

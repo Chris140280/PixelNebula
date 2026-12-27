@@ -28,10 +28,20 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from gui.main_window import run_gui
+from core.applog import setup_logging, install_excepthook
 
 
 def main():
     """Hauptfunktion"""
+    logger = setup_logging()
+    install_excepthook(logger)
+    try:
+        import _version
+        version = _version.__version__
+    except Exception:
+        version = "?"
+    logger.info("PixelNebula %s startet", version)
+
     print("=" * 50)
     print("  PixelNebula - Astrofotografie Stacking")
     print("  (C) 2025 CHFDev - Christian Franke")
@@ -45,8 +55,11 @@ def main():
         print("\nProgramm beendet.")
         sys.exit(0)
     except Exception as e:
+        logger.exception("Fehler im Hauptprogramm")
         print(f"Fehler: {e}")
         sys.exit(1)
+    finally:
+        logger.info("PixelNebula beendet")
 
 
 if __name__ == "__main__":

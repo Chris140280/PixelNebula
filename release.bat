@@ -14,9 +14,10 @@ REM   - gh CLI authentifiziert (gh auth login) mit repo-Scope
 REM   - Inno Setup 6 installiert (fuer build_setup.bat)
 REM   - Remote "origin" zeigt auf das GitHub-Repo
 REM
-REM Die Version wird aus PixelNebula.iss gelesen (#define AppVersion "x.y.z").
-REM Vor einem Release ggf. auch version_info.txt und gui/help_dialog.py
-REM (APP_VERSION) auf die neue Version angleichen.
+REM Die Version wird zentral aus _version.py gelesen. Vor dem Release:
+REM   py tools/sync_version.py        (nach Versionserhoehung in _version.py)
+REM Das Skript prueft die Konsistenz aller Versionsstellen und fuehrt vor
+REM dem Veroeffentlichen die komplette Test-Suite aus (tests/run_all.py).
 REM Release-Notizen: RELEASE_NOTES.md im Projektordner (Vorlage enthalten),
 REM sonst wird ein Standardtext verwendet.
 REM
@@ -38,11 +39,13 @@ gh auth status >nul 2>&1 || (echo FEHLER: gh nicht authentifiziert. Bitte zuerst
 for /f %%a in ('gh repo view --json nameWithOwner -q .nameWithOwner 2^>nul') do set REPO=%%a
 if "%REPO%"=="" (echo FEHLER: Kein GitHub-Repo verbunden - Remote origin pruefen. & pause & exit /b 1)
 
-REM --- 1. Version aus PixelNebula.iss lesen ----------------------------------
-for /f "tokens=3" %%a in ('findstr /b /c:"#define AppVersion" PixelNebula.iss') do set VERSION=%%~a
-if "%VERSION%"=="" (echo FEHLER: Version in PixelNebula.iss nicht lesbar. & pause & exit /b 1)
+REM --- 1. Version aus _version.py lesen --------------------------------------
+set PYTHON=py
+"%PYTHON%" --version >nul 2>&1
+if errorlevel 1 set PYTHON=python
+for /f %%a in ('%PYTHON% -c "import _version; print(_version.__version__)" 2^>nul') do set VERSION=%%a
+if "%VERSION%"=="" (echo FEHLER: Version aus _version.py nicht lesbar. & pause & exit /b 1)
 echo Version: %VERSION%    Repo: %REPO%
-findstr /c:"%VERSION%.0" version_info.txt >nul 2>&1 || echo HINWEIS: version_info.txt enthaelt nicht %VERSION%.0 - bitte vor dem Release angleichen!
 
 REM --- 2. Saubere Arbeitskopie? ----------------------------------------------
 git status --porcelain > "%TEMP%\pn_status.txt"
@@ -66,6 +69,24 @@ echo   - GitHub-Release v%VERSION% mit Setup-EXE, portabler EXE, HANDBUCH.md
 echo.
 set /p CONFIRM=Fortfahren? ^(j/N^): 
 if /i not "%CONFIRM%"=="j" (echo Abgebrochen - es wurde nichts veroeffentlicht. & pause & exit /b 1)
+
+REM --- 3b. Versionskonsistenz + Test-Suite -----------------------------------
+echo.
+echo [0/4] Pruefe Versionskonsistenz...
+%PYTHON% tools\sync_version.py --check
+if errorlevel 1 (
+    echo FEHLER: Versionsstellen sind nicht konsistent.
+    echo Bitte zuerst ausfuehren: %PYTHON% tools\sync_version.py
+    pause
+    exit /b 1
+)
+echo [0/4] Fuehre Test-Suite aus...
+%PYTHON% tests\run_all.py
+if errorlevel 1 (
+    echo FEHLER: Tests fehlgeschlagen - Release abgebrochen.
+    pause
+    exit /b 1
+)
 
 REM --- 4. Builds (ohne interaktive Pausen) ------------------------------------
 set PN_NO_PAUSE=1

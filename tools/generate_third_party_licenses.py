@@ -62,6 +62,17 @@ STATIC_ROWS = [
      "version": "3.14", "license": "PSF-2.0",
      "author": "Python Software Foundation", "url": "https://www.python.org/",
      "note": NOTES["tkinter"]},
+    {"key": "openngc-dso", "name": "OpenNGC Deep-Sky-Katalog (assets/dso_catalog.npz)",
+     "version": "Stand 2025-12", "license": "CC-BY-SA-4.0",
+     "author": "Mattia Verga (OpenNGC)",
+     "url": "https://github.com/mattiaverga/OpenNGC",
+     "note": ("NGC/IC-Objekt-Datenbank fuer die Objekt-Annotationen "
+              "(14027 Objekte). CC-BY-SA-4.0 erfordert Namensnennung und "
+              "Weitergabe unter gleichen Bedingungen — durch die GPL-3.0 von "
+              "PixelNebula erfuellt (One-Way-Kompatibilitaet von CC-BY-SA-4.0 "
+              "zu GPLv3). Erzeugt mit tools/build_dso_catalog.py aus den "
+              "OpenNGC-CSV-Dateien. Datenquellen von OpenNGC: NASA/IPAC NED, "
+              "SIMBAD, HyperLeda u. a.")},
 ]
 
 CLASSIFIER_MAP = {
@@ -80,7 +91,7 @@ CLASSIFIER_MAP = {
     "The Unlicense (Unlicense)": "Unlicense",
 }
 
-COPYLEFT_PATTERN = re.compile(r"GPL|LGPL|AGPL|MPL|EPL|CDDL|CPL", re.IGNORECASE)
+COPYLEFT_PATTERN = re.compile(r"GPL|LGPL|AGPL|MPL|EPL|CDDL|CPL|CC-BY-SA", re.IGNORECASE)
 
 
 def normalize(name: str) -> str:
