@@ -11,7 +11,10 @@ print(f'PyOpenCL verfuegbar: {PYOPENCL_AVAILABLE}')
 
 gpu = GPUAccelerator()
 print(f'GPU Info: {gpu.get_info()}')
-assert gpu.available, 'GPU sollte verfuegbar sein'
+if not gpu.available:
+    print('SKIP: Keine OpenCL-GPU auf diesem System verfuegbar '
+          '(z. B. CI-Runner ohne GPU-Treiber)')
+    sys.exit(0)
 print(f'Device: {gpu.device_name}')
 
 rng = np.random.default_rng(42)

@@ -122,8 +122,9 @@ class FakeSol:
 
 tb3 = make_toolbox()
 tb3.wcs_solution = FakeSol()
-p1 = r'D:\PixelNebula\_rf_with_wcs.fits'
-p2 = r'D:\PixelNebula\_rf_without_wcs.fits'
+_TMP = __import__('pathlib').Path(__import__('tempfile').mkdtemp(prefix='pn_rf_'))
+p1 = str(_TMP / '_rf_with_wcs.fits')
+p2 = str(_TMP / '_rf_without_wcs.fits')
 ok1 = tb3._save_array(img, p1, allow_wcs=True)
 flag1 = tb3._last_save_wcs_written  # sofort lesen (2. Aufruf setzt zurueck)
 ok2 = tb3._save_array(img, p2, allow_wcs=False)
