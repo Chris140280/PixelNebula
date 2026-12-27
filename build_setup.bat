@@ -11,7 +11,7 @@ echo [1/3] Pruefe EXE...
 if not exist "dist\PixelNebula.exe" (
     echo FEHLER: dist\PixelNebula.exe fehlt.
     echo Bitte zuerst build_exe.bat ausfuehren.
-    pause
+    if not defined PN_NO_PAUSE pause
     exit /b 1
 )
 
@@ -29,7 +29,7 @@ if "%ISCC%"=="" (
     echo FEHLER: Inno Setup 6 wurde nicht gefunden.
     echo Bitte installieren von: https://jrsoftware.org/isinfo.php
     echo Danach build_setup.bat erneut ausfuehren.
-    pause
+    if not defined PN_NO_PAUSE pause
     exit /b 1
 )
 
@@ -38,7 +38,7 @@ echo Kompiliere Setup mit: %ISCC%
 if errorlevel 1 (
     echo.
     echo FEHLER beim Setup-Build!
-    pause
+    if not defined PN_NO_PAUSE pause
     exit /b 1
 )
 
@@ -48,4 +48,4 @@ echo  Setup fertig!
 echo  Ergebnis: dist\PixelNebula-Setup-2.0.0.exe
 echo ========================================
 echo.
-pause
+if not defined PN_NO_PAUSE pause

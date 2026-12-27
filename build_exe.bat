@@ -15,7 +15,7 @@ echo [1/4] Pruefe Abhaengigkeiten...
 if errorlevel 1 (
     echo FEHLER: Abhaengigkeiten fehlen. Bitte zuerst:
     echo   %PYTHON% -m pip install -r requirements.txt
-    pause
+    if not defined PN_NO_PAUSE pause
     exit /b 1
 )
 
@@ -25,7 +25,7 @@ if not exist "assets\PixelNebula.ico" (
     %PYTHON% generate_icon.py
     if errorlevel 1 (
         echo FEHLER beim Icon-Generator!
-        pause
+        if not defined PN_NO_PAUSE pause
         exit /b 1
     )
 )
@@ -36,7 +36,7 @@ echo [3/4] Baue EXE mit PyInstaller...
 if errorlevel 1 (
     echo.
     echo FEHLER beim Build!
-    pause
+    if not defined PN_NO_PAUSE pause
     exit /b 1
 )
 
@@ -45,4 +45,4 @@ echo [4/4] Build abgeschlossen!
 echo.
 echo Die EXE befindet sich in: dist\PixelNebula.exe
 echo.
-pause
+if not defined PN_NO_PAUSE pause

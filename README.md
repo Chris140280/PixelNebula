@@ -216,6 +216,22 @@ Desktop-Icon, zeigt die GPL-Lizenzseite und registriert einen vollständigen
 Uninstaller. Enthalten sind EXE, `HANDBUCH.md`, `LICENSE` und
 `THIRD_PARTY_LICENSES.md`.
 
+## Release veröffentlichen (GitHub)
+
+Voraussetzung: gh CLI authentifiziert (`gh auth login`), alle Änderungen
+committet, Version in `PixelNebula.iss` (und ggf. `version_info.txt`,
+`gui/help_dialog.py`) erhöht, `RELEASE_NOTES.md` angepasst.
+
+```bash
+release.bat
+```
+
+Das Skript prüft Voraussetzungen und saubere Arbeitskopie, fragt vor dem
+Veröffentlichen explizit nach, baut EXE + Setup frisch, pusht Commits und
+Tag `vX.Y.Z` und erstellt das GitHub-Release mit den Assets
+(Setup-EXE, portable EXE, `HANDBUCH.md`). Die Build-Skripte laufen dabei
+ohne interaktive Pausen (`PN_NO_PAUSE`).
+
 ## Icon ändern
 
 Das Icon wird durch `generate_icon.py` generiert:
@@ -235,6 +251,8 @@ PixelNebula/
 ├── PixelNebula.iss      # Inno-Setup-Skript (Installer)
 ├── build_exe.bat        # EXE Build-Script
 ├── build_setup.bat      # Setup Build-Script (Inno Setup)
+├── release.bat          # Release-Script (Build, Push, Tag, GitHub-Release)
+├── RELEASE_NOTES.md     # Vorlage fuer Release-Notizen
 ├── start.bat            # Windows Starter
 ├── generate_icon.py     # Icon Generator
 ├── version_info.txt     # Windows EXE Metadaten
