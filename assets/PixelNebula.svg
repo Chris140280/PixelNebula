@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Hintergrund Verlauf: Tiefes Weltraum-Blau zu Lila -->
+    <radialGradient id="bgGrad" cx="50%" cy="50%" r="50%" fx="50%" fy="50%">
+      <stop offset="0%" stop-color="#1a1a3e"/>
+      <stop offset="60%" stop-color="#0d0d2b"/>
+      <stop offset="100%" stop-color="#050515"/>
+    </radialGradient>
+
+    <!-- Nebula Verlauf 1: Pink/Magenta -->
+    <radialGradient id="nebula1" cx="30%" cy="40%" r="60%" fx="30%" fy="40%">
+      <stop offset="0%" stop-color="#ff6ec7" stop-opacity="0.8"/>
+      <stop offset="40%" stop-color="#c84bd8" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#6b2d8b" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Nebula Verlauf 2: Cyan/Blau -->
+    <radialGradient id="nebula2" cx="70%" cy="60%" r="55%" fx="70%" fy="60%">
+      <stop offset="0%" stop-color="#4dd8ff" stop-opacity="0.7"/>
+      <stop offset="50%" stop-color="#2b6cb0" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#1a365d" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Nebula Verlauf 3: Orange/Gold Akzent -->
+    <radialGradient id="nebula3" cx="60%" cy="30%" r="40%" fx="60%" fy="30%">
+      <stop offset="0%" stop-color="#ffd700" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#ff8c00" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Stern Glanz -->
+    <radialGradient id="starGlow" cx="50%" cy="50%" r="50%" fx="50%" fy="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="30%" stop-color="#ffffff" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Stacking-Ebenen Verlauf -->
+    <linearGradient id="layerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4dd8ff" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#ff6ec7" stop-opacity="0.9"/>
+    </linearGradient>
+
+    <!-- Filter für Weichzeichnung -->
+    <filter id="blur1"><feGaussianBlur stdDeviation="8"/></filter>
+    <filter id="blur2"><feGaussianBlur stdDeviation="15"/></filter>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Außenring -->
+  <circle cx="256" cy="256" r="240" fill="url(#bgGrad)" stroke="#2d2d5e" stroke-width="4"/>
+
+  <!-- Nebula Wolken -->
+  <ellipse cx="180" cy="200" rx="140" ry="100" fill="url(#nebula1)" filter="url(#blur2)"/>
+  <ellipse cx="340" cy="300" rx="120" ry="90" fill="url(#nebula2)" filter="url(#blur2)"/>
+  <ellipse cx="300" cy="160" rx="80" ry="60" fill="url(#nebula3)" filter="url(#blur1)"/>
+
+  <!-- Gestapelte Bilder/Ebenen (Stacking-Symbol) -->
+  <g transform="translate(256, 280)" opacity="0.9">
+    <!-- Untere Ebene -->
+    <rect x="-80" y="20" width="160" height="100" rx="8" fill="none" stroke="#4dd8ff" stroke-width="3" opacity="0.4" transform="rotate(-5)"/>
+    <!-- Mittlere Ebene -->
+    <rect x="-80" y="10" width="160" height="100" rx="8" fill="none" stroke="#c84bd8" stroke-width="3" opacity="0.6" transform="rotate(2)"/>
+    <!-- Obere Ebene (Hauptbild) -->
+    <rect x="-80" y="0" width="160" height="100" rx="8" fill="#0d0d2b" stroke="url(#layerGrad)" stroke-width="4"/>
+    <!-- Sterne im Hauptbild -->
+    <circle cx="-40" cy="30" r="3" fill="#ffffff" filter="url(#glow)"/>
+    <circle cx="20" cy="50" r="4" fill="#ffffff" filter="url(#glow)"/>
+    <circle cx="50" cy="25" r="2.5" fill="#ffffff" filter="url(#glow)"/>
+    <circle cx="-10" cy="65" r="2" fill="#ffffff"/>
+    <circle cx="60" cy="60" r="3" fill="#ffffff" filter="url(#glow)"/>
+    <!-- Fadenkreuz/Zielvisier -->
+    <circle cx="20" cy="50" r="12" fill="none" stroke="#4dd8ff" stroke-width="1.5" opacity="0.8"/>
+    <line x1="20" y1="32" x2="20" y2="40" stroke="#4dd8ff" stroke-width="1.5"/>
+    <line x1="20" y1="60" x2="20" y2="68" stroke="#4dd8ff" stroke-width="1.5"/>
+    <line x1="2" y1="50" x2="10" y2="50" stroke="#4dd8ff" stroke-width="1.5"/>
+    <line x1="30" y1="50" x2="38" y2="50" stroke="#4dd8ff" stroke-width="1.5"/>
+  </g>
+
+  <!-- Großer Hauptstern (4-zackig) -->
+  <g transform="translate(256, 130)" filter="url(#glow)">
+    <path d="M0,-35 L8,-8 L35,0 L8,8 L0,35 L-8,8 L-35,0 L-8,-8 Z" fill="#ffffff"/>
+    <circle cx="0" cy="0" r="6" fill="#ffffff"/>
+  </g>
+
+  <!-- Kleinere Sterne verteilt -->
+  <g fill="#ffffff">
+    <!-- 4-zackige Sterne -->
+    <path d="M120,100 L123,92 L130,89 L123,86 L120,78 L117,86 L110,89 L117,92 Z" filter="url(#glow)"/>
+    <path d="M380,180 L383,173 L390,170 L383,167 L380,160 L377,167 L370,170 L377,173 Z" filter="url(#glow)"/>
+    <path d="M150,380 L152,374 L158,372 L152,370 L150,364 L148,370 L142,372 L148,374 Z" filter="url(#glow)"/>
+    <path d="M400,350 L402,344 L408,342 L402,340 L400,334 L398,340 L392,342 L398,344 Z" filter="url(#glow)"/>
+
+    <!-- Runde Sterne verschiedene Größen -->
+    <circle cx="90" cy="200" r="3" filter="url(#glow)"/>
+    <circle cx="420" cy="120" r="2.5" filter="url(#glow)"/>
+    <circle cx="80" cy="320" r="2"/>
+    <circle cx="440" cy="280" r="3" filter="url(#glow)"/>
+    <circle cx="200" cy="80" r="2"/>
+    <circle cx="320" cy="420" r="2.5" filter="url(#glow)"/>
+    <circle cx="100" cy="420" r="2"/>
+    <circle cx="420" cy="420" r="2"/>
+    <circle cx="160" cy="150" r="1.5"/>
+    <circle cx="360" cy="100" r="2"/>
+    <circle cx="480" cy="200" r="1.5"/>
+    <circle cx="50" cy="250" r="2"/>
+
+    <!-- Winzige Sterne -->
+    <circle cx="130" cy="280" r="1" opacity="0.8"/>
+    <circle cx="380" cy="280" r="1" opacity="0.8"/>
+    <circle cx="200" cy="450" r="1" opacity="0.6"/>
+    <circle cx="300" cy="60" r="1" opacity="0.6"/>
+    <circle cx="450" cy="180" r="1" opacity="0.7"/>
+    <circle cx="70" cy="150" r="1" opacity="0.7"/>
+  </g>
+
+  <!-- subtiler innerer Ring -->
+  <circle cx="256" cy="256" r="220" fill="none" stroke="#4dd8ff" stroke-width="1" opacity="0.2"/>
+</svg>

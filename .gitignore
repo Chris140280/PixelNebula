@@ -1,0 +1,19 @@
+# Build-Artefakte (Binaerdateien werden als GitHub-Release-Assets veroeffentlicht)
+build/
+dist/
+_test_output/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Lokal
+*.log
