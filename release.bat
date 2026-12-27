@@ -36,7 +36,7 @@ where git >nul 2>&1 || (echo FEHLER: git nicht gefunden. & pause & exit /b 1)
 where gh >nul 2>&1 || (echo FEHLER: gh CLI nicht gefunden. & pause & exit /b 1)
 gh auth status >nul 2>&1 || (echo FEHLER: gh nicht authentifiziert. Bitte zuerst: gh auth login & pause & exit /b 1)
 for /f %%a in ('gh repo view --json nameWithOwner -q .nameWithOwner 2^>nul') do set REPO=%%a
-if "%REPO%"=="" (echo FEHLER: Kein GitHub-Repo verbunden (origin fehlt?). & pause & exit /b 1)
+if "%REPO%"=="" (echo FEHLER: Kein GitHub-Repo verbunden - Remote origin pruefen. & pause & exit /b 1)
 
 REM --- 1. Version aus PixelNebula.iss lesen ----------------------------------
 for /f "tokens=3" %%a in ('findstr /b "#define AppVersion" PixelNebula.iss') do set VERSION=%%~a
@@ -61,10 +61,10 @@ REM --- 3. Explizite Bestaetigung ---------------------------------------------
 echo.
 echo ACHTUNG: Es wird oeffentlich veroeffentlicht:
 echo   - Push aller lokalen Commits auf origin/main
-echo   - Tag v%VERSION% (muss noch nicht existieren)
+echo   - Tag v%VERSION% - muss noch nicht existieren
 echo   - GitHub-Release v%VERSION% mit Setup-EXE, portabler EXE, HANDBUCH.md
 echo.
-set /p CONFIRM=Fortfahren? (j/N):
+set /p CONFIRM=Fortfahren? ^(j/N^): 
 if /i not "%CONFIRM%"=="j" (echo Abgebrochen - es wurde nichts veroeffentlicht. & pause & exit /b 1)
 
 REM --- 4. Builds (ohne interaktive Pausen) ------------------------------------
@@ -92,7 +92,7 @@ git push origin "v%VERSION%"
 if errorlevel 1 (echo FEHLER beim Tag-Push. & pause & exit /b 1)
 
 REM --- 7. GitHub-Release ------------------------------------------------------
-echo [4/4] Erstelle GitHub-Release v%VERSION% (Upload der Assets kann Minuten dauern)...
+echo [4/4] Erstelle GitHub-Release v%VERSION% - Upload der Assets kann Minuten dauern...
 if exist RELEASE_NOTES.md (
     set NOTES=--notes-file RELEASE_NOTES.md
 ) else (
