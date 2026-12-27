@@ -39,7 +39,7 @@ for /f %%a in ('gh repo view --json nameWithOwner -q .nameWithOwner 2^>nul') do 
 if "%REPO%"=="" (echo FEHLER: Kein GitHub-Repo verbunden - Remote origin pruefen. & pause & exit /b 1)
 
 REM --- 1. Version aus PixelNebula.iss lesen ----------------------------------
-for /f "tokens=3" %%a in ('findstr /b "#define AppVersion" PixelNebula.iss') do set VERSION=%%~a
+for /f "tokens=3" %%a in ('findstr /b /c:"#define AppVersion" PixelNebula.iss') do set VERSION=%%~a
 if "%VERSION%"=="" (echo FEHLER: Version in PixelNebula.iss nicht lesbar. & pause & exit /b 1)
 echo Version: %VERSION%    Repo: %REPO%
 findstr /c:"%VERSION%.0" version_info.txt >nul 2>&1 || echo HINWEIS: version_info.txt enthaelt nicht %VERSION%.0 - bitte vor dem Release angleichen!
